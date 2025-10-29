@@ -46,36 +46,32 @@ def load_model_and_scalers():
         return False
 
 def preprocess_location_data(lat, lon, timestamp, additional_features=None):
-    """Preprocess location-based data for prediction"""
-    # Create base features similar to training data
-    dt = pd.to_datetime(timestamp)
-    
+    """Preprocess location-based data for prediction to match the notebook's logic."""
+    # Start with a dictionary of zeros for all feature columns from the metadata
+    feature_dict = {col: 0 for col in model_metadata['feature_columns']}
+
+    # Basic features from inputs
+    feature_dict['Latitude'] = lat
+    feature_dict['Longitude'] = lon
+
     # Time-based features
-    hour = dt.hour
-    dow = dt.dayofweek
-    is_weekend = 1 if dow in [5, 6] else 0
+    dt = pd.to_datetime(timestamp)
+    feature_dict['hour'] = dt.hour
+    feature_dict['dow'] = dt.dayofweek
+    feature_dict['is_weekend'] = 1 if feature_dict['dow'] in [5, 6] else 0
     
     # Cyclical encodings
-    hour_sin = np.sin(2 * np.pi * hour / 24)
-    hour_cos = np.cos(2 * np.pi * hour / 24)
-    
-    # Location-based features (normalized)
-    # These would typically come from your location database
-    lat_norm = (lat - 40.0) / 1.0  # Normalize around your area
-    lon_norm = (lon - (-74.0)) / 1.0  # Normalize around your area
-    
-    # Create feature vector (matching training features)
-    features = np.array([
-        lat_norm, lon_norm,  # Location
-        0, 0, 0,  # Vehicle_Count, Traffic_Speed_kmh, Road_Occupancy_% (to be predicted)
-        0, 0, 0,  # Accident_Report, Sentiment_Score, Ride_Sharing_Demand
-        0, 0, 0,  # Parking_Availability, Emission_Levels_g_km, Energy_Consumption_L_h
-        hour, dow, is_weekend,  # Time features
-        hour_sin, hour_cos,  # Cyclical features
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0  # Categorical encodings (dummy values)
-    ])
-    
-    return features
+    feature_dict['hour_sin'] = np.sin(2 * np.pi * feature_dict['hour'] / 24)
+    feature_dict['hour_cos'] = np.cos(2 * np.pi * feature_dict['hour'] / 24)
+
+    # For now, other features will be 0 as they are not provided by the basic API.
+    # This could be extended with `additional_features`.
+
+    # Create a DataFrame to ensure column order is correct
+    df = pd.DataFrame([feature_dict], columns=model_metadata['feature_columns'])
+
+    # Return as a 1D numpy array
+    return df.values[0]
 
 def predict_traffic_for_location(lat, lon, timestamp, hours_ahead=1):
     """Predict traffic for a specific location and time"""
